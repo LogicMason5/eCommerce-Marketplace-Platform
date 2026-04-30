@@ -1,76 +1,111 @@
 <?php
 
-/*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| contains the "web" middleware group. Now create something great!
-|
-*/
-
 use Illuminate\Support\Facades\Route;
 
-/*Auth::routes();*/
+// Controllers
+use App\Http\Controllers\Customer\Auth\LoginController;
+use App\Http\Controllers\Customer\Auth\RegisterController;
+use App\Http\Controllers\Customer\Auth\SocialAuthController;
+use App\Http\Controllers\Customer\Auth\ForgotPasswordController;
+use App\Http\Controllers\Customer\SystemController;
+use App\Http\Controllers\Customer\RewardPointController;
+use App\Http\Controllers\Customer\PaymentController;
+
+/*
+|--------------------------------------------------------------------------
+| Fallback Auth Error
+|--------------------------------------------------------------------------
+*/
 Route::get('authentication-failed', function () {
-    $errors = [];
-    array_push($errors, ['code' => 'auth-001', 'message' => 'Unauthorized.']);
     return response()->json([
-        'errors' => $errors
+        'errors' => [
+            ['code' => 'auth-001', 'message' => 'Unauthorized.']
+        ]
     ], 401);
 })->name('authentication-failed');
 
-Route::group(['namespace' => 'Customer', 'prefix' => 'customer', 'as' => 'customer.'], function () {
 
-    Route::group(['namespace' => 'Auth', 'prefix' => 'auth', 'as' => 'auth.'], function () {
-        Route::get('/code/captcha/{tmp}', 'LoginController@captcha')->name('default-captcha');
-        Route::get('login', 'LoginController@login')->name('login');
-        Route::post('login', 'LoginController@submit');
-        Route::get('logout', 'LoginController@logout')->name('logout');
-        Route::get('get-login-modal-data', 'LoginController@get_login_modal_data')->name('get-login-modal-data');
+/*
+|--------------------------------------------------------------------------
+| Customer Routes
+|--------------------------------------------------------------------------
+*/
+Route::prefix('customer')->name('customer.')->group(function () {
 
-        Route::get('sign-up', 'RegisterController@register')->name('sign-up');
-        Route::post('sign-up', 'RegisterController@submit');
+    /*
+    |--------------------------------------------------------------------------
+    | Auth Routes
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('auth')->name('auth.')->group(function () {
 
-        Route::get('check/{id}', 'RegisterController@check')->name('check');
+        // Login
+        Route::get('login', [LoginController::class, 'login'])->name('login');
+        Route::post('login', [LoginController::class, 'submit']);
+        Route::get('logout', [LoginController::class, 'logout'])->name('logout');
 
-        // Customer Default Verify
-        Route::post('verify', 'RegisterController@verify')->name('verify');
+        Route::get('code/captcha/{tmp}', [LoginController::class, 'captcha'])->name('default-captcha');
+        Route::get('get-login-modal-data', [LoginController::class, 'get_login_modal_data']);
 
-        // Customer Ajax Verify for theme except default
-        Route::post('ajax-verify', 'RegisterController@ajax_verify')->name('ajax_verify');
-        Route::post('resend-otp', 'RegisterController@resend_otp')->name('resend_otp');
+        // Register
+        Route::get('sign-up', [RegisterController::class, 'register'])->name('sign-up');
+        Route::post('sign-up', [RegisterController::class, 'submit']);
+        Route::get('check/{id}', [RegisterController::class, 'check']);
 
-        Route::get('update-phone/{id}', 'SocialAuthController@editPhone')->name('update-phone');
-        Route::post('update-phone/{id}', 'SocialAuthController@updatePhone');
+        Route::post('verify', [RegisterController::class, 'verify'])->name('verify');
+        Route::post('ajax-verify', [RegisterController::class, 'ajax_verify']);
+        Route::post('resend-otp', [RegisterController::class, 'resend_otp']);
 
-        Route::get('login/{service}', 'SocialAuthController@redirectToProvider')->name('service-login');
-        Route::get('login/{service}/callback', 'SocialAuthController@handleProviderCallback')->name('service-callback');
+        // Social Auth
+        Route::get('update-phone/{id}', [SocialAuthController::class, 'editPhone']);
+        Route::post('update-phone/{id}', [SocialAuthController::class, 'updatePhone']);
 
-        Route::get('recover-password', 'ForgotPasswordController@reset_password')->name('recover-password');
-        Route::post('forgot-password', 'ForgotPasswordController@reset_password_request')->name('forgot-password');
-        Route::get('otp-verification', 'ForgotPasswordController@otp_verification')->name('otp-verification');
-        Route::post('otp-verification', 'ForgotPasswordController@otp_verification_submit');
-        Route::get('reset-password', 'ForgotPasswordController@reset_password_index')->name('reset-password');
-        Route::post('reset-password', 'ForgotPasswordController@reset_password_submit');
-        Route::post('resend-otp-reset-password', 'ForgotPasswordController@ajax_resend_otp')->name('resend-otp-reset-password');
+        Route::get('login/{service}', [SocialAuthController::class, 'redirectToProvider']);
+        Route::get('login/{service}/callback', [SocialAuthController::class, 'handleProviderCallback']);
+
+        // Password Reset
+        Route::get('recover-password', [ForgotPasswordController::class, 'reset_password']);
+        Route::post('forgot-password', [ForgotPasswordController::class, 'reset_password_request']);
+
+        Route::get('otp-verification', [ForgotPasswordController::class, 'otp_verification']);
+        Route::post('otp-verification', [ForgotPasswordController::class, 'otp_verification_submit']);
+
+        Route::get('reset-password', [ForgotPasswordController::class, 'reset_password_index']);
+        Route::post('reset-password', [ForgotPasswordController::class, 'reset_password_submit']);
+
+        Route::post('resend-otp-reset-password', [ForgotPasswordController::class, 'ajax_resend_otp']);
     });
 
-    Route::group([], function () {
-        Route::get('set-payment-method/{name}', 'SystemController@set_payment_method')->name('set-payment-method');
-        Route::get('set-shipping-method', 'SystemController@set_shipping_method')->name('set-shipping-method');
-        Route::post('choose-shipping-address', 'SystemController@choose_shipping_address')->name('choose-shipping-address');
-        Route::post('choose-shipping-address-other', 'SystemController@choose_shipping_address_other')->name('choose-shipping-address-other');
-        Route::post('choose-billing-address', 'SystemController@choose_billing_address')->name('choose-billing-address');
 
-        Route::group(['prefix' => 'reward-points', 'as' => 'reward-points.', 'middleware' => ['auth:customer']], function () {
-            Route::get('convert', 'RewardPointController@convert')->name('convert');
-        });
+    /*
+    |--------------------------------------------------------------------------
+    | System Routes
+    |--------------------------------------------------------------------------
+    */
+    Route::controller(SystemController::class)->group(function () {
+        Route::get('set-payment-method/{name}', 'set_payment_method')->name('set-payment-method');
+        Route::get('set-shipping-method', 'set_shipping_method');
+        Route::post('choose-shipping-address', 'choose_shipping_address');
+        Route::post('choose-shipping-address-other', 'choose_shipping_address_other');
+        Route::post('choose-billing-address', 'choose_billing_address');
     });
 
-    Route::post('/web-payment-request', 'PaymentController@payment')->name('web-payment-request');
-    Route::post('/customer-add-fund-request', 'PaymentController@customer_add_to_fund_request')->name('add-fund-request');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Reward Points (Protected)
+    |--------------------------------------------------------------------------
+    */
+    Route::middleware('auth:customer')->prefix('reward-points')->name('reward-points.')->group(function () {
+        Route::get('convert', [RewardPointController::class, 'convert'])->name('convert');
+    });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Payment
+    |--------------------------------------------------------------------------
+    */
+    Route::post('web-payment-request', [PaymentController::class, 'payment']);
+    Route::post('customer-add-fund-request', [PaymentController::class, 'customer_add_to_fund_request']);
 });
-
